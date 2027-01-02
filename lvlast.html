@@ -277,34 +277,42 @@
                 <span>Поддержка</span>
 <span style="font-size: 12px; font-weight: 600; background: rgba(0, 0, 0, 0.25); padding: 3px 10px; border-radius: 20px; color: rgba(255, 255, 255, 0.92);">Помощь 24/7</span>
             </a>
-
 <script>
 (function() {
     const badge = document.querySelector('.online-badge');
     if (!badge) return;
 
-    const targetUrl = 'https://' + 'www.gs4u.net/ua/s/451164.html';
-    const proxyUrl = 'https://' + 'api.allorigins.win/get?url=' + encodeURIComponent(targetUrl);
+    const serverIp = '31.58.58.76:8153';
+    const gsUrl = 'https://' + 'www.gs4u.net/ua/s/451164.html';
+
+    function setOnline(players, maxPlayers) {
+        badge.innerHTML = '<span style="color:#4ade80;display:inline-block;margin-right:4px;">●</span> Сервер онлайн: ' + players + ' / ' + maxPlayers + ' игроков';
+    }
 
     function updateRealOnline() {
-        fetch(proxyUrl)
-            .then(res => res.json())
+        // Способ 1: Прямой API по IP:Port
+        fetch('https://' + 'api.open.mp/server/' + serverIp)
+            .then(r => r.ok ? r.json() : Promise.reject())
             .then(data => {
-                if (!data || !data.contents) return;
-                // Ищем на странице GS4u строку вида "Гравці: 15 із 1000" или "Игроки: 15 из 1000"
-                const match = data.contents.match(/(?:Гравці|Игроки|Players)[^0-9]*(\d+)[^0-9]+(\d+)/i);
-                if (match) {
-                    const current = match[1];
-                    const max = match[2];
-                    badge.innerHTML = '<span style="color:#4ade80;display:inline-block;margin-right:4px;">●</span> Сервер онлайн: ' + current + ' / ' + max + ' игроков';
+                if (data && data.core && data.core.pc !== undefined) {
+                    setOnline(data.core.pc, data.core.pm || 1000);
+                } else {
+                    throw new Error('No data');
                 }
             })
             .catch(() => {
-                // Если мониторинг временно недоступен, оставляем текущее значение
+                // Способ 2: Резерв через твою страницу GS4u
+                fetch('https://' + 'corsproxy.io/?' + encodeURIComponent(gsUrl))
+                    .then(r => r.text())
+                    .then(html => {
+                        const m = html.match(/(?:Гравці|Игроки|Players)[\s\S]{0,60}?(\d+)[\s\S]{0,30}?(\d+)/i);
+                        if (m) setOnline(m[1], m[2]);
+                    })
+                    .catch(() => {});
             });
     }
 
     updateRealOnline();
-    setInterval(updateRealOnline, 60000); // Обновление каждые 60 секунд
+    setInterval(updateRealOnline, 45000);
 })();
 </script>
